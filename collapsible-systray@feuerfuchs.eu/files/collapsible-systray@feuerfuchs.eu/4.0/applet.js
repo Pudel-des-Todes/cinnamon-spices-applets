@@ -267,6 +267,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
 
         if (this._iconsAreHidden && !this.iconVisibilityList[id]) {
             actor.csDisable();
+            actor.hide();
         }
 
         this._addApplicationMenuItem(id, this.Menu.ACTIVE_APPLICATIONS);
