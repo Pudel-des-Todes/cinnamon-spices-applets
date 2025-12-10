@@ -156,7 +156,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         this._settings.bindProperty(Settings.BindingDirection.IN,            "sort-icons",                    "sortIcons");
         
 
-        this._refreshHiddenIconsContainerState();
+        this._setHiddenIconsContainerState(!this._iconsAreHidden);
         this._loadAppIconVisibilityList();
         this.collapseBtn.setVertical(this._direction == this.Direction.VERTICAL);
         this.collapseBtn.refreshReactive();
@@ -209,12 +209,18 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
     }
 
     /*
-     * Change applet state to accommodate the current animation support state.
-     */
-    _refreshHiddenIconsContainerState() {
-        this.mainLayout.remove_actor(this.hiddenIconsContainer);
+     * Show or hide hidden icons container 
+     */ 
+    _setHiddenIconsContainerState(state) {
+        /* check if hiddenIconsContainer is currently visisble */
+        const filtered = this.mainLayout.get_children()
+            .filter(Lang.bind(this, function(container) { return container == this.hiddenIconsContainer; }))
 
-        if (this.animationSupport || !this._iconsAreHidden) {
+        const currentlyVisible = filtered.length > 0;
+
+        if (currentlyVisible && !state) { 
+            this.mainLayout.remove_actor(this.hiddenIconsContainer);
+        } else if (!currentlyVisible && state) {
             this.mainLayout.add_actor(this.hiddenIconsContainer);
             this.mainLayout.set_child_above_sibling(this.shownIconsContainer, this.hiddenIconsContainer);
         }
@@ -264,11 +270,6 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         container.insert_actor(actor, index);
 
         actor.appID = id;
-
-        if (this._iconsAreHidden && !this.iconVisibilityList[id]) {
-            actor.csDisable();
-            actor.hide();
-        }
 
         this._addApplicationMenuItem(id, this.Menu.ACTIVE_APPLICATIONS);
         this._refreshCollapseBtnState();
@@ -375,53 +376,41 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
 
         this._iconsAreHidden = true;
 
-        if (this.animationSupport) {
-            const onFinished = Lang.bind(this, function() {
-                delete this.hiddenIconsContainer.tweenParams;
 
-                let icons  = this.hiddenIconsContainer.get_children();
-                for (let i = icons.length - 1; i >= 0; --i) {
-                    icons[i].csDisable();
-                    icons[i].hide();
-                }
+        const onFinished = Lang.bind(this, function() {
+            delete this.hiddenIconsContainer.tweenParams;
 
-                this._animating = false;
-                this._refreshCollapseBtnState();
-            });
+            this._animating = false;
 
-            if (animate) {
-                this._animating = true;
-                this.hiddenIconsContainer.tweenParams = {
-                    time:       this.animationDuration / 1000,
-                    transition: 'easeInOutQuart',
-                    rounded:    true,
-                    onComplete: onFinished
-                }
-
-                if (this._direction == this.Direction.HORIZONTAL) {
-                    this.hiddenIconsContainer.tweenParams.width = 0;
-                } else {
-                    this.hiddenIconsContainer.tweenParams.height = 0;
-                }
-
-                Tweener.addTween(this.hiddenIconsContainer, this.hiddenIconsContainer.tweenParams);
-            } else {
-                if (this._direction == this.Direction.HORIZONTAL) {
-                    this.hiddenIconsContainer.set_width(0);
-                } else {
-                    this.hiddenIconsContainer.set_height(0);
-                }
-                onFinished();
-            }
-        } else {
             if (this._direction == this.Direction.HORIZONTAL) {
                 this.hiddenIconsContainer.set_width(0);
             } else {
                 this.hiddenIconsContainer.set_height(0);
             }
 
-            this._refreshHiddenIconsContainerState();
+            this._setHiddenIconsContainerState(!this._iconsAreHidden);
             this._refreshCollapseBtnState();
+        });
+
+
+        if (this.animationSupport && animate) {            
+            this._animating = true;
+            this.hiddenIconsContainer.tweenParams = {
+                time:       this.animationDuration / 1000,
+                transition: 'easeInOutQuart',
+                rounded:    true,
+                onComplete: onFinished
+            }
+
+            if (this._direction == this.Direction.HORIZONTAL) {
+                this.hiddenIconsContainer.tweenParams.width = 0;
+            } else {
+                this.hiddenIconsContainer.tweenParams.height = 0;
+            }
+
+            Tweener.addTween(this.hiddenIconsContainer, this.hiddenIconsContainer.tweenParams);
+        } else {
+            onFinished()
         }
     }
 
@@ -442,13 +431,11 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
 
         this._iconsAreHidden = false;
 
-        if (this.animationSupport) {
+        this._setHiddenIconsContainerState(!this._iconsAreHidden);
+
+
             const onFinished = Lang.bind(this, function() {
                 delete this.hiddenIconsContainer.tweenParams;
-
-                this.hiddenIconsContainer.get_children().forEach(function(icon, index) {
-                    icon.csEnableAfter();
-                });
 
                 if (this._direction == this.Direction.HORIZONTAL) {
                     this.hiddenIconsContainer.set_width(-1);
@@ -460,58 +447,40 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
                 this._refreshCollapseBtnState();
             });
 
-            this.hiddenIconsContainer.get_children().forEach(function(icon, index) {
-                icon.csEnable();
-                icon.show();
-            });
+        if (this.animationSupport && animate) {
 
-            if (animate) {
-                this._animating = true;
+            this._animating = true;
 
-                this.hiddenIconsContainer.tweenParams = {
-                    time:       this.animationDuration / 1000,
-                    transition: 'easeInOutQuart',
-                    rounded:    true,
-                    onComplete: onFinished
-                };
+            this.hiddenIconsContainer.tweenParams = {
+                time:       this.animationDuration / 1000,
+                transition: 'easeInOutQuart',
+                rounded:    true,
+                onComplete: onFinished
+            };
 
-                if (this._direction == this.Direction.HORIZONTAL) {
-                    let [minWidth, natWidth] = this.hiddenIconsContainer.get_preferred_width(-1);
-                    let prevWidth = natWidth;
-
-                    this.hiddenIconsContainer.set_width(-1);
-                    [minWidth, natWidth] = this.hiddenIconsContainer.get_preferred_width(-1);
-                    this.hiddenIconsContainer.tweenParams.width = natWidth;
-
-                    this.hiddenIconsContainer.set_width(prevWidth);
-                } else {
-                    let [minHeight, natHeight] = this.hiddenIconsContainer.get_preferred_height(-1);
-                    let prevHeight = natHeight;
-
-                    this.hiddenIconsContainer.set_height(-1);
-                    [minHeight, natHeight] = this.hiddenIconsContainer.get_preferred_height(-1);
-                    this.hiddenIconsContainer.tweenParams.height = natHeight;
-
-                    this.hiddenIconsContainer.set_height(prevHeight);
-                }
-
-                Tweener.addTween(this.hiddenIconsContainer, this.hiddenIconsContainer.tweenParams);
-            } else {
-                onFinished();
-            }
-        } else {
             if (this._direction == this.Direction.HORIZONTAL) {
+                let [minWidth, natWidth] = this.hiddenIconsContainer.get_preferred_width(-1);
+                let prevWidth = natWidth;
+
                 this.hiddenIconsContainer.set_width(-1);
+                [minWidth, natWidth] = this.hiddenIconsContainer.get_preferred_width(-1);
+                this.hiddenIconsContainer.tweenParams.width = natWidth;
+
+                this.hiddenIconsContainer.set_width(prevWidth);
             } else {
+                let [minHeight, natHeight] = this.hiddenIconsContainer.get_preferred_height(-1);
+                let prevHeight = natHeight;
+
                 this.hiddenIconsContainer.set_height(-1);
+                [minHeight, natHeight] = this.hiddenIconsContainer.get_preferred_height(-1);
+                this.hiddenIconsContainer.tweenParams.height = natHeight;
+
+                this.hiddenIconsContainer.set_height(prevHeight);
             }
 
-            this._refreshHiddenIconsContainerState();
-            this._refreshCollapseBtnState();
-
-            if (animate) {
-                Main.statusIconDispatcher.redisplay();
-            }
+            Tweener.addTween(this.hiddenIconsContainer, this.hiddenIconsContainer.tweenParams);
+        } else {
+            onFinished();
         }
     }
 
@@ -543,17 +512,6 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
                 actor.get_parent().remove_child(actor);
                 container.add_child(actor);
                 container.set_child_at_index(actor, index);
-
-                if (this._iconsAreHidden) {
-                    if (state) {
-                        actor.csEnable();
-                        actor.csEnableAfter();
-                        actor.show();
-                    } else {
-                        actor.csDisable();
-                        actor.hide();
-                    }
-                }
             }));
         }
 
@@ -622,7 +580,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
      * An applet setting with visual impact has been changed
      */
     _onAnimationSupportUpdated(value) {
-        this._refreshHiddenIconsContainerState();
+        this._setHiddenIconsContainerState(!this._iconsAreHidden);
 
         if (value) {
             Main.statusIconDispatcher.redisplay();
@@ -762,44 +720,6 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         }
         iconWrap.setVertical(this._direction == this.Direction.VERTICAL);
 
-        if (["livestreamer-twitch-gui", "chromium", "swt", "skypeforlinux"].indexOf(role) != -1) {
-            iconWrap.csDisable = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    iconWrapContent.set_child(null);
-                }
-            });
-            iconWrap.csEnable = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    iconWrapContent.set_child(icon);
-                }
-            });
-            iconWrap.csEnableAfter = function() { }
-        } else if (["pidgin"].indexOf(role) != -1) {
-            iconWrap.csDisable = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    icon.window.hide();
-                }
-            });
-            iconWrap.csEnable = function() { }
-            iconWrap.csEnableAfter = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    icon.window.show();
-                }
-            });
-        } else {
-            iconWrap.csDisable = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    icon.window.hide();
-                }
-            });
-            iconWrap.csEnable = Lang.bind(this, function() {
-                if (this.animationSupport) {
-                    icon.window.show();
-                }
-            });
-            iconWrap.csEnableAfter = function() { }
-        }
-
         iconWrap.connect('button-press-event', Lang.bind(this, function(actor, e) { return true; }));
         iconWrap.connect('button-release-event', Lang.bind(this, function(actor, e) {
             let ret = icon.handle_event(Clutter.EventType.BUTTON_PRESS, e);
@@ -817,7 +737,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
      * An AppIndicator has been added; prepare its actor and register the icon
      */
     _onIndicatorAdded(manager, appIndicator) {
-        global.log("[" + uuid + "] Event: _onIndicatorAdded - " + appIndicator.id);
+        global.logError("[" + uuid + "] Event: _onIndicatorAdded - " + appIndicator.id);
 
         super._onIndicatorAdded(manager, appIndicator);
 
@@ -854,18 +774,6 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
                     }
                 }
                 iconWrap.setVertical(this._direction == this.Direction.VERTICAL);
-
-                iconWrap.csDisable = Lang.bind(this, function() {
-                    if (this.animationSupport) {
-                        iconActor.set_reactive(false);
-                    }
-                });
-                iconWrap.csEnable = Lang.bind(this, function() {
-                    if (this.animationSupport) {
-                        iconActor.set_reactive(true);
-                    }
-                });
-                iconWrap.csEnableAfter = function() { }
 
                 iconWrap.connect('button-press-event', Lang.bind(this, function(actor, e) { return true; }));
                 iconWrap.connect('button-release-event', Lang.bind(this, function(actor, e) {
