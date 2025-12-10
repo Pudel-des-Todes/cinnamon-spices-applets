@@ -237,6 +237,19 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
     }
 
     /*
+     * Helper for sorting
+     */
+    _getInsertionIndex(container, id) {
+        let index = 0
+        for (; index < container.length; ++index) {
+            if (container[index].appID.localeCompare(id) >= 1) {
+                break;
+            }
+        }
+        return index;
+    }
+
+    /*
      * Add the specified icon to the item list and create a menu entry
      */
     _registerAppIcon(id, actor) {
@@ -260,12 +273,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         const container = this.iconVisibilityList[id] ? this.shownIconsContainer : this.hiddenIconsContainer;
         let   index     = 0;
         if (this.sortIcons) {
-            const icons = container.get_children();
-            for (let len = icons.length; index < len; ++index) {
-                if (icons[index].appID.localeCompare(id) >= 1) {
-                    break;
-                }
-            }
+            index = this._getInsertionIndex(container.get_children(), id)
         }
         container.insert_actor(actor, index);
 
@@ -347,14 +355,7 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         }
 
         // Find insertion index so all menu items are alphabetically sorted
-        let   index = 0;
-        const items = curMenu._getMenuItems();
-        for (let len = items.length; index < len; ++index) {
-            if (items[index].appID.localeCompare(id) >= 1) {
-                break;
-            }
-        }
-
+        const index = this._getInsertionIndex(curMenu._getMenuItems(), id);
         curMenu.addMenuItem(menuItem, index);
         curMenuItems[id] = menuItem;
     }
@@ -500,18 +501,12 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
             let   index     = 0;
 
             if (this.sortIcons) {
-                const icons = container.get_children();
-                for (let len = icons.length; index < len; ++index) {
-                    if (icons[index].appID.localeCompare(id) >= 1) {
-                        break;
-                    }
-                }
+                index = this._getInsertionIndex(container.get_children(), id)
             }
 
-            instances.forEach(Lang.bind(this, function(actor, index) {
+            instances.forEach(Lang.bind(this, function(actor) {
                 actor.get_parent().remove_child(actor);
-                container.add_child(actor);
-                container.set_child_at_index(actor, index);
+                container.insert_actor(actor, index);
             }));
         }
 
