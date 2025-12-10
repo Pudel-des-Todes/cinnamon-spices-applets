@@ -818,29 +818,24 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         super.on_orientation_changed(orientation);
 
         this._direction  = (orientation == St.Side.TOP || orientation == St.Side.BOTTOM) ? this.Direction.HORIZONTAL : this.Direction.VERTICAL;
+        const isVertical = this._direction == this.Direction.VERTICAL;
 
-        if (this._direction == this.Direction.VERTICAL) {
-            this.mainLayout.set_vertical(true);
-            this.hiddenIconsContainer.set_vertical(true);
-            this.shownIconsContainer.set_vertical(true);
-            this.collapseBtn.setVertical(true);
+        this.mainLayout.set_vertical(isVertical);
+        this.hiddenIconsContainer.set_vertical(isVertical);
+        this.shownIconsContainer.set_vertical(isVertical);
+        this.collapseBtn.setVertical(isVertical);
 
-            this.hiddenIconsContainer.get_children().forEach(function(icon, index) {
-                icon.setVertical(true);
+        this.shownIconsContainer.get_children()
+            .concat(this.hiddenIconsContainer.get_children())
+            .forEach(function(icon, index) {
+                icon.setVertical(isVertical);
             });
-        } else {
-            this.mainLayout.set_vertical(false);
-            this.hiddenIconsContainer.set_vertical(false);
-            this.shownIconsContainer.set_vertical(false);
-            this.collapseBtn.setVertical(false);
-
-            this.hiddenIconsContainer.get_children().forEach(function(icon, index) {
-                icon.setVertical(false);
-            });
-        }
 
         this.hiddenIconsContainer.hadjustment.set_value(0);
         this.hiddenIconsContainer.vadjustment.set_value(0);
+
+        this._updateTrayIconPadding()
+        this._refreshCollapseBtnState();
     }
 
     /*
