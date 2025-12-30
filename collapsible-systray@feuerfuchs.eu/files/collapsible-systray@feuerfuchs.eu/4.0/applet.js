@@ -703,6 +703,9 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         } else {
             iconWrap.set_style('padding-top: ' + this.trayIconPadding + 'px; padding-bottom: ' + this.trayIconPadding + 'px;');
         }
+
+        iconWrap.id = role
+        iconWrap.press_entered = false
         iconWrap.isIndicator = false;
         iconWrap.icon        = icon;
         iconWrap.setVertical = function(vertical) {
@@ -715,11 +718,41 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
         }
         iconWrap.setVertical(this._direction == this.Direction.VERTICAL);
 
-        iconWrap.connect('button-press-event', Lang.bind(this, function(actor, e) { return true; }));
-        iconWrap.connect('button-release-event', Lang.bind(this, function(actor, e) {
-            let ret = icon.handle_event(Clutter.EventType.BUTTON_PRESS, e);
-            return ret;
+
+
+
+        const eventForward =  Lang.bind(this, function(a, e) { 
+            try {
+                global.log(a.id + " <> " + e.type())
+                const ret = a.icon.handle_event(e.type(), e);
+                return ret;
+            } catch (err) {
+                global.logError(err);                
+            }
+        });
+
+        iconWrap.connect('enter-event', eventForward);
+        iconWrap.connect('leave-event', eventForward);
+
+        // iconWrap.connect('button-press-event',eventForward)
+        // iconWrap.connect('button-release-event', eventForward)
+
+        iconWrap.connect('button-press-event', Lang.bind(this, function(actor, e) { 
+            return true; 
         }));
+        iconWrap.connect('button-release-event', Lang.bind(this, function(actor, e) {
+            try {
+                let ret = false
+                // ret = actor.icon.handle_event(Clutter.EventType.ENTER, e);
+                ret = actor.icon.handle_event(Clutter.EventType.BUTTON_PRESS, e);
+                ret = actor.icon.handle_event(Clutter.EventType.BUTTON_RELEASE, e);                
+                // ret = actor.icon.handle_event(Clutter.EventType.LEAVE, e);               
+            } catch (err) {
+                global.logError(err);                
+            }
+            return true;
+        }));
+
 
         icon.connect('destroy', Lang.bind(this, function() {
             this._unregisterAppIcon(role, iconWrap);
@@ -812,7 +845,8 @@ class CollapsibleSystrayApplet extends CinnamonSystray.CinnamonSystrayApplet {
 
         super.on_orientation_changed(orientation);
 
-        this._direction  = (orientation == St.Side.TOP || orientation == St.Side.BOTTOM) ? this.Direction.HORIZONTAL : this.Direction.VERTICAL;
+        this._orientation = orientation
+        this._direction  = (this._orientation == St.Side.TOP || orientation == St.Side.BOTTOM) ? this.Direction.HORIZONTAL : this.Direction.VERTICAL;
         const isVertical = this._direction == this.Direction.VERTICAL;
 
         this.mainLayout.set_vertical(isVertical);
